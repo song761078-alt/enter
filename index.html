@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6fb">
+<title>합불 여부 조회</title>
+<style>
+  :root {
+    --paper: #f5f6fb;
+    --surface: #ffffff;
+    --ink: #151a2e;
+    --muted: #65708a;
+    --line: #d8dded;
+    --accent: #3a49d6;
+    --accent-press: #2c39b3;
+    --error-bg: #fff3dc;
+    --error-fg: #7a4d00;
+    --pass-bg: #161a45;
+    --pass-ink: #ffffff;
+    --pass-gold: #ffd166;
+    --fail-bg: #e9ebf3;
+    --fail-ink: #2a3045;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0f1220;
+      --surface: #181c2e;
+      --ink: #eceffa;
+      --muted: #9aa4c0;
+      --line: #2b3250;
+      --accent: #7d8cff;
+      --accent-press: #6978f0;
+      --error-bg: #3a2e12;
+      --error-fg: #f4cd7a;
+      --fail-bg: #1a1e30;
+      --fail-ink: #dfe3f3;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", "Noto Sans KR", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    word-break: keep-all;
+  }
+  body.locked { overflow: hidden; }
+
+  /* ---------- 조회 화면 ---------- */
+  .page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  }
+  h1 { margin: 0 0 8px; font-size: 1.9rem; line-height: 1.25; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 32px; color: var(--muted); font-size: 1rem; line-height: 1.5; }
+  label { display: block; margin-bottom: 8px; font-size: 0.95rem; font-weight: 700; }
+  input {
+    display: block;
+    width: 100%;
+    height: 56px;
+    padding: 0 16px;
+    margin-bottom: 20px;
+    font: inherit;
+    font-size: 17px; /* 16px 미만이면 iOS에서 입력 시 화면이 확대됨 */
+    color: var(--ink);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .submit {
+    width: 100%;
+    height: 58px;
+    margin-top: 4px;
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--accent);
+    border: 0;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  .submit:active { background: var(--accent-press); transform: scale(0.985); }
+  .error {
+    display: none;
+    margin-top: 16px;
+    padding: 14px 16px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--error-fg);
+    background: var(--error-bg);
+    border-radius: 12px;
+  }
+
+  /* ---------- 결과 화면 (전체 화면) ---------- */
+  .result {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+  }
+  .result.show { display: flex; animation: fadeIn 0.3s ease-out; }
+  .result.pass { background: var(--pass-bg); color: var(--pass-ink); }
+  .result.fail { background: var(--fail-bg); color: var(--fail-ink); }
+  .result .who { margin: 0 0 12px; font-size: 1.05rem; opacity: 0.8; }
+  .result .status { margin: 0; font-size: clamp(3.6rem, 22vw, 6rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; }
+  .result.pass .status { color: var(--pass-gold); animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .result .msg { margin: 16px 0 0; font-size: 1.1rem; line-height: 1.5; opacity: 0.9; }
+  .result .back {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    max-width: 440px;
+    margin: 0 auto;
+    height: 56px;
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  .result.pass .back { color: var(--pass-ink); background: rgba(255, 255, 255, 0.14); border: 1.5px solid rgba(255, 255, 255, 0.4); }
+  .result.fail .back { color: var(--fail-ink); background: transparent; border: 1.5px solid color-mix(in srgb, var(--fail-ink) 40%, transparent); }
+  .result .back:active { transform: scale(0.985); }
+
+  /* 폭죽 캔버스: 결과 화면 위에 올라가며 터치를 막지 않음 */
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .result.show, .result.pass .status { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+  <main class="page">
+    <h1>합불 여부 조회</h1>
+    <p class="sub">학번과 이름을 입력하고 조회를 눌러주세요.</p>
+
+    <form id="form" autocomplete="off" novalidate>
+      <label for="sid">학번</label>
+      <input id="sid" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" placeholder="예) 10101" autocomplete="off">
+
+      <label for="name">이름</label>
+      <input id="name" type="text" enterkeyhint="search" placeholder="예) 홍길동" autocomplete="off" autocapitalize="off">
+
+      <button type="submit" class="submit">조회</button>
+      <div id="error" class="error" role="alert"></div>
+    </form>
+  </main>
+
+  <section id="result" class="result" role="status" aria-live="polite">
+    <p class="who" id="who"></p>
+    <h2 class="status" id="status"></h2>
+    <p class="msg" id="msg"></p>
+    <button type="button" class="back" id="back">다시 조회</button>
+  </section>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+  /* ====================================================
+     조회 데이터 (합불_여부.xlsx 기준)
+     학번 / 이름 / 합격여부 형식으로 행을 추가·수정하세요.
+     ==================================================== */
+  const DATA = [
+    { id: "10101", name: "최종학", result: "불합격" },
+    { id: "10102", name: "남궁연", result: "합격" }
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const form = $("form"), sidEl = $("sid"), nameEl = $("name"), errorEl = $("error");
+  const resultEl = $("result"), whoEl = $("who"), statusEl = $("status"), msgEl = $("msg"), backEl = $("back");
+  const norm = (s) => String(s).normalize("NFC").replace(/\s+/g, "").toLowerCase();
+
+  function showError(text) {
+    errorEl.textContent = text;
+    errorEl.style.display = "block";
+  }
+
+  function openResult(row) {
+    const passed = row.result.trim() === "합격";
+    whoEl.textContent = row.id + " " + row.name;
+    statusEl.textContent = row.result;
+    msgEl.textContent = passed ? "축하합니다!" : "";
+    resultEl.className = "result show " + (passed ? "pass" : "fail");
+    document.body.classList.add("locked");
+    backEl.focus({ preventScroll: true });
+    if (passed) {
+      celebrate();
+      if (navigator.vibrate) navigator.vibrate([80, 50, 80]);
+    }
+  }
+
+  function closeResult() {
+    stopFx();
+    resultEl.className = "result";
+    document.body.classList.remove("locked");
+    form.reset();
+    errorEl.style.display = "none";
+    sidEl.focus();
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    errorEl.style.display = "none";
+    const sid = norm(sidEl.value), name = norm(nameEl.value);
+
+    if (!sid || !name) return showError("학번과 이름을 모두 입력해주세요.");
+
+    const row = DATA.find((r) => norm(r.id) === sid && norm(r.name) === name);
+    if (!row) return showError("일치하는 정보가 없습니다. 학번과 이름을 다시 확인해주세요.");
+
+    document.activeElement && document.activeElement.blur(); // 모바일 키보드 닫기
+    openResult(row);
+  });
+
+  backEl.addEventListener("click", closeResult);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && resultEl.classList.contains("show")) closeResult(); });
+
+  /* ====================================================
+     폭죽 효과 (외부 라이브러리 없이 canvas로 구현)
+     ==================================================== */
+  const canvas = $("fx"), ctx = canvas.getContext("2d");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const COLORS = ["#ffd166", "#ff6b6b", "#4ecdc4", "#8ea2ff", "#f7a8ff", "#ffffff", "#7bed9f"];
+  let W = 0, H = 0, raf = 0, rockets = [], sparks = [], confetti = [], timers = [];
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = () => COLORS[(Math.random() * COLORS.length) | 0];
+
+  function launch() {
+    rockets.push({ x: rand(W * 0.15, W * 0.85), y: H, vy: -rand(11, 15), targetY: rand(H * 0.12, H * 0.45), color: pick() });
+  }
+
+  function explode(x, y, color) {
+    const n = 70;
+    const alt = pick();
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + rand(-0.05, 0.05);
+      const s = rand(2, 6.5);
+      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, decay: rand(0.012, 0.022), color: i % 3 ? color : alt, size: rand(1.6, 2.8) });
+    }
+  }
+
+  function confettiBurst(count) {
+    for (let i = 0; i < count; i++) {
+      confetti.push({
+        x: rand(0, W), y: rand(-H * 0.3, -10),
+        vx: rand(-1, 1), vy: rand(2, 5),
+        w: rand(6, 11), h: rand(10, 16),
+        rot: rand(0, 6.28), vr: rand(-0.15, 0.15),
+        phase: rand(0, 6.28), color: pick()
+      });
+    }
+  }
+
+  function stopFx() {
+    cancelAnimationFrame(raf);
+    timers.forEach(clearTimeout);
+    timers = []; rockets = []; sparks = []; confetti = [];
+    ctx.clearRect(0, 0, W, H);
+  }
+
+  function celebrate() {
+    stopFx();
+    if (reduceMotion) return;
+    const start = performance.now();
+    let last = start, nextLaunch = start + 200;
+
+    confettiBurst(110);
+    timers.push(setTimeout(() => confettiBurst(70), 1800));
+
+    function frame(now) {
+      const dt = Math.min((now - last) / 16.67, 3);
+      last = now;
+      const launching = now - start < 4500;
+
+      if (launching && now >= nextLaunch) {
+        launch();
+        if (Math.random() < 0.4) launch();
+        nextLaunch = now + rand(350, 700);
+      }
+
+      // 꼬리 효과: 이전 프레임을 서서히 지움
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "lighter";
+
+      rockets = rockets.filter((r) => {
+        r.y += r.vy * dt;
+        r.vy *= 0.985;
+        ctx.fillStyle = r.color;
+        ctx.beginPath(); ctx.arc(r.x, r.y, 2.2, 0, 6.28); ctx.fill();
+        if (r.y <= r.targetY || r.vy > -2) { explode(r.x, r.y, r.color); return false; }
+        return true;
+      });
+
+      sparks = sparks.filter((p) => {
+        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.06 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) return false;
+        ctx.globalAlpha = Math.max(p.life, 0);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 6.28); ctx.fill();
+        return true;
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.globalCompositeOperation = "source-over";
+      confetti = confetti.filter((c) => {
+        c.phase += 0.06 * dt;
+        c.x += (c.vx + Math.sin(c.phase) * 0.8) * dt;
+        c.y += c.vy * dt;
+        c.rot += c.vr * dt;
+        if (c.y > H + 20) return false;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.scale(1, Math.cos(c.phase));
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+        return true;
+      });
+
+      const busy = launching || rockets.length || sparks.length || confetti.length;
+      if (busy) raf = requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, W, H);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+</script>
+</body>
+</html>
